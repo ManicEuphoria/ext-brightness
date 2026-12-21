@@ -57,7 +57,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         defaults.register(defaults: ["luxRatio": 0.45])
-        Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in self.follow() }
+        scheduleFollow(after: 2)
 
         item.button?.image = NSImage(systemSymbolName: "sun.max", accessibilityDescription: "外屏亮度")
 
@@ -138,14 +138,23 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         defaults.set(eb / level, forKey: "luxRatio")
     }
 
-    // 每 0.1 秒按环境光向目标亮度走一小步（最多 1%），渐变过渡而不是跳变；
+    // 平时每 2 秒检查一次；需要过渡时每 0.1 秒走一步，过渡完再降回 2 秒，省 CPU 和电
+    func scheduleFollow(after interval: TimeInterval) {
+        Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { _ in
+            self.scheduleFollow(after: self.follow() ? 0.1 : 2)
+        }
+    }
+
+    // 按环境光向目标亮度走一小步（最多 1%），渐变过渡而不是跳变；返回这次是否走了一步。
     // 差距在 2% 以内不动，避免传感器抖动导致来回微调。读不到传感器或没接外屏时跳过
-    func follow() {
+    func follow() -> Bool {
         guard defaults.bool(forKey: "follow"),
-              let e = externalDisplay(), let eb = brightness(e), let level = lightLevel() else { return }
+              let e = externalDisplay(), let eb = brightness(e), let level = lightLevel() else { return false }
         let target = max(minFollowBrightness, min(1, level * defaults.float(forKey: "luxRatio")))
         let diff = target - eb
-        if abs(diff) > 0.02 { _ = dsSet(e, eb + max(-0.01, min(0.01, diff))) }
+        guard abs(diff) > 0.02 else { return false }
+        _ = dsSet(e, eb + max(-0.01, min(0.01, diff)))
+        return true
     }
 
     func updateLabel() {

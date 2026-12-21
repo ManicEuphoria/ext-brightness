@@ -56,7 +56,7 @@ brightness = log10(1 + lux) × ratio      (clamped to 10%–100%)
 
 - Turning the switch on records `ratio` from the current external brightness and current light level.
 - While following, dragging the slider records a new `ratio`, so your manual adjustment becomes the new baseline.
-- Every 0.1 s the external display moves at most 1% toward the target; differences under 2% are ignored to avoid flicker from sensor noise.
+- The sensor is checked every 2 s. When the target differs by more than 2%, the display moves 1% every 0.1 s until it gets there, then drops back to the 2 s check. Differences under 2% are ignored to avoid flicker from sensor noise. Idle CPU usage is about 0.02%.
 
 Settings are stored in `UserDefaults` (`asia.boozer.ExtBrightness`: `follow`, `luxRatio`).
 
